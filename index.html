@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Common Sentence Finder</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for a clean, modern look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for better aesthetics */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Custom scrollbar for a more integrated look */
+        textarea::-webkit-scrollbar, .result-box::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track, .result-box::-webkit-scrollbar-track {
+            background: #2d3748; /* gray-800 */
+        }
+        textarea::-webkit-scrollbar-thumb, .result-box::-webkit-scrollbar-thumb {
+            background: #4a5568; /* gray-600 */
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover, .result-box::-webkit-scrollbar-thumb:hover {
+            background: #718096; /* gray-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 min-h-screen flex flex-col items-center p-4 sm:p-6 md:p-8">
+
+    <div class="w-full max-w-7xl mx-auto">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl sm:text-4xl font-bold text-white">Common Sentence Finder</h1>
+            <p class="text-gray-400 mt-2">Paste two texts below to see the sentences they share.</p>
+        </header>
+
+        <!-- Input Section -->
+        <main id="input-section" class="w-full">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                <div class="flex flex-col">
+                    <label for="text-input-1" class="mb-2 font-semibold text-gray-300">Text 1</label>
+                    <textarea id="text-input-1"
+                        class="w-full h-[60vh] p-4 bg-gray-800 border-2 border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none transition-colors"
+                        placeholder="Paste the first block of text here..."></textarea>
+                </div>
+                <div class="flex flex-col">
+                    <label for="text-input-2" class="mb-2 font-semibold text-gray-300">Text 2</label>
+                    <textarea id="text-input-2"
+                        class="w-full h-[60vh] p-4 bg-gray-800 border-2 border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none transition-colors"
+                        placeholder="Paste the second block of text here..."></textarea>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-center">
+                <button id="compare-button" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-indigo-700 active:bg-indigo-800 transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-indigo-500">
+                    Compare Texts
+                </button>
+            </div>
+        </main>
+
+        <!-- Results Section (Initially Hidden) -->
+        <section id="results-section" class="w-full hidden">
+             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                <!-- Result Box 1 -->
+                <div class="flex flex-col">
+                     <h2 class="text-xl font-semibold text-gray-300 mb-2">Text 1 with Highlights</h2>
+                     <div id="result-1" class="result-box w-full h-[60vh] p-4 bg-gray-800 border-2 border-gray-700 rounded-lg overflow-y-auto"></div>
+                </div>
+                <!-- Result Box 2 -->
+                <div class="flex flex-col">
+                    <h2 class="text-xl font-semibold text-gray-300 mb-2">Text 2 with Highlights</h2>
+                    <div id="result-2" class="result-box w-full h-[60vh] p-4 bg-gray-800 border-2 border-gray-700 rounded-lg overflow-y-auto"></div>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-center">
+                 <button id="reset-button" class="bg-gray-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-gray-700 active:bg-gray-800 transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-gray-500">
+                    New Comparison
+                </button>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // DOM Element References
+        const inputSection = document.getElementById('input-section');
+        const resultsSection = document.getElementById('results-section');
+        const compareButton = document.getElementById('compare-button');
+        const resetButton = document.getElementById('reset-button');
+        const textInput1 = document.getElementById('text-input-1');
+        const textInput2 = document.getElementById('text-input-2');
+        const result1 = document.getElementById('result-1');
+        const result2 = document.getElementById('result-2');
+
+        /**
+         * Splits a block of text into an array of sentences.
+         * This regex is designed to be robust and capture sentence-like structures.
+         * @param {string} text The text to be split.
+         * @returns {string[]} An array of sentences.
+         */
+        function getSentences(text) {
+            if (!text) return [];
+            // Match sequences of non-punctuation characters followed by sentence-ending punctuation.
+            // This also captures the last "sentence" if it lacks punctuation.
+            const potentialSentences = text.match(/[^.!?]+[.!?]*\s*/g) || [];
+            
+            // Clean up results: trim whitespace and filter out any empty strings.
+            return potentialSentences
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+        }
+
+        /**
+         * Escapes special HTML characters to prevent XSS.
+         * @param {string} str The string to escape.
+         * @returns {string} The escaped string.
+         */
+        function escapeHTML(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Takes text and a set of common sentences, then returns an HTML string
+         * with the common sentences wrapped in <mark> tags.
+         * @param {string} text The original text.
+         * @param {Set<string>} commonSentences A set of sentences to highlight.
+         * @returns {string} HTML string with highlights.
+         */
+        function highlightText(text, commonSentences) {
+            if (!text) return '';
+
+            // This placeholder strategy is used to safely highlight text.
+            // 1. Replace common sentences with unique, safe placeholders.
+            // 2. Escape the entire text for HTML safety (prevents XSS).
+            // 3. Replace the placeholders with the actual <mark> HTML tags.
+            let markedText = text;
+            const placeholders = [];
+            let i = 0;
+
+            // Sort sentences by length (descending) to avoid partial replacements.
+            // E.g., replace "This is a sentence." before "This is a."
+            const commonSentencesArray = Array.from(commonSentences).sort((a, b) => b.length - a.length);
+
+            commonSentencesArray.forEach(sentence => {
+                // Escape sentence for use in RegExp
+                const escapedForRegex = sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(escapedForRegex, 'g');
+                const placeholder = `__MARK_${i}__`;
+                
+                markedText = markedText.replace(regex, placeholder);
+                
+                // Store the final HTML tag for this placeholder
+                const highlightedSentence = `<mark class="bg-yellow-300 text-black px-1 rounded">${escapeHTML(sentence)}</mark>`;
+                placeholders[i] = highlightedSentence;
+                i++;
+            });
+
+            // Step 2: Escape the entire modified text
+            let finalHtml = escapeHTML(markedText);
+
+            // Step 3: Replace placeholders with their HTML tags
+            placeholders.forEach((tag, index) => {
+                const placeholderRegex = new RegExp(`__MARK_${index}__`, 'g');
+                finalHtml = finalHtml.replace(placeholderRegex, tag);
+            });
+            
+            // Preserve line breaks from the original text
+            return finalHtml.replace(/\n/g, '<br>');
+        }
+
+        // Event listener for the Compare button
+        compareButton.addEventListener('click', () => {
+            const text1 = textInput1.value;
+            const text2 = textInput2.value;
+
+            // Process texts only if there's content
+            if (!text1.trim() || !text2.trim()) {
+                // Simple feedback could be added here, e.g., shaking an input box.
+                alert("Please provide text in both input boxes.");
+                return;
+            }
+
+            const sentences1 = getSentences(text1);
+            const sentences2 = getSentences(text2);
+            
+            const set2 = new Set(sentences2);
+            const commonSentences = new Set(sentences1.filter(sentence => set2.has(sentence)));
+
+            // Generate highlighted HTML
+            result1.innerHTML = highlightText(text1, commonSentences);
+            result2.innerHTML = highlightText(text2, commonSentences);
+            
+            // Swap views
+            inputSection.classList.add('hidden');
+            resultsSection.classList.remove('hidden');
+        });
+
+        // Event listener for the Reset button
+        resetButton.addEventListener('click', () => {
+            // Swap views back
+            resultsSection.classList.add('hidden');
+            inputSection.classList.remove('hidden');
+
+            // Clear previous results and inputs for a fresh start
+            textInput1.value = '';
+            textInput2.value = '';
+            result1.innerHTML = '';
+            result2.innerHTML = '';
+        });
+    </script>
+</body>
+</html>
